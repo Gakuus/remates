@@ -4,7 +4,7 @@
  * - Acceso con una única contraseña maestra (`ADMIN_PASSWORD`, SOLO servidor).
  * - El token viaja en una cookie HTTP-only y se firma con HMAC-SHA256.
  *   Se usa WebCrypto (`crypto.subtle`), disponible tanto en Node como en el
- *   edge runtime del middleware, así el mismo módulo valida en ambos lados.
+ *   runtime del proxy de administración, así el mismo módulo valida en ambos lados.
  * - El token incluye su expiración; la firma cubre `v1|<expiración>`.
  * - Verificación y comparación de contraseña en tiempo constante.
  */

@@ -5,6 +5,8 @@ import { PostgresAuctionRepository } from "@/adapters/persistence/postgres-aucti
 import { PostgresMachineryRepository } from "@/adapters/persistence/postgres-machinery-repository";
 import { PostgresCatalogRepository } from "@/adapters/persistence/postgres-catalog-repository";
 import { PostgresInquiryRepository } from "@/adapters/persistence/postgres-inquiry-repository";
+import { PostgresSiteContentRepository } from "@/adapters/persistence/postgres-site-content-repository";
+import { defaultSiteContent } from "@/application/dtos/site-content";
 import { closePool, getPool } from "@/infrastructure/postgres/client";
 import { Hectares } from "@/domain/value-objects/hectares";
 import { Price } from "@/domain/value-objects/price";
@@ -16,7 +18,12 @@ import {
 import { MachineryItem as MachineryItemEntity } from "@/domain/entities/machinery-item";
 import { createInquiry } from "@/domain/entities/inquiry";
 
-const hasDb = Boolean(process.env.DATABASE_URL);
+/**
+ * La suite Postgres solo corre si se habilita explícitamente con
+ * `RUN_POSTGRES_TESTS=1` (ver `npm run test:db`). Así `npm test`/`npm run
+ * verify` en producción nunca escriben en la base real aunque haya `.env`.
+ */
+const hasDb = process.env.RUN_POSTGRES_TESTS === "1" && Boolean(process.env.DATABASE_URL);
 
 async function poolOnce() {
   if (!hasDb) return null;
@@ -249,5 +256,26 @@ describeDb("adaptadores Postgres", () => {
     expect(updated?.status).toBe("respondido");
 
     expect(await repo.updateInquiryStatus("no-existe", "archivado")).toBe(false);
+
+    // Limpieza: la suite puede correr contra una base de desarrollo compartida.
+    await getPool().query("delete from inquiries where id = $1", [id]);
+  });
+
+  it("persiste y lee el contenido editable del sitio (id = 1)", async () => {
+    const repo = new PostgresSiteContentRepository();
+    const original = await repo.get();
+    try {
+      const content = defaultSiteContent();
+      content.settings.siteName = `Sitio Test ${stamp}`;
+      content.theme.palette = "tierra";
+
+      await repo.save(content);
+      const stored = await repo.get();
+      expect(stored?.settings.siteName).toBe(`Sitio Test ${stamp}`);
+      expect(stored?.theme.palette).toBe("tierra");
+    } finally {
+      if (original) await repo.save(original);
+      else await getPool().query("delete from site_content where id = 1");
+    }
   });
 });

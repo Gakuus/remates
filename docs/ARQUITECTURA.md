@@ -86,15 +86,16 @@ Cero imports externos.
 
 - `ports/` — interfaces: `PropertyRepository`, `AuctionRepository`,
   `MachineryRepository`, `CatalogRepository`, `InquiryRepository`,
-  `ImageStorage`, `ContactChannel`, `MapProvider`.
+  `SiteContentRepository`, `ImageStorage`, `ContactChannel`, `MapProvider`.
 - `use-cases/` — catálogo de propiedades (`search-properties`, `…-lifecycle`),
   remates (`search-auctions`, `auction-lifecycle`), maquinaria
-  (`search-machinery`, `machinery-lifecycle`) y `submit-inquiry`,
-  `get-catalog-summary`.
+  (`search-machinery`, `machinery-lifecycle`), `submit-inquiry`,
+  `get-catalog-summary` y `site-content` (lectura/actualización del CMS).
 - `dtos/` — esquemas Zod compartidos cliente+servidor (`inquiry-schema.ts`,
-  `property-search-query-schema.ts`) y tipados del panel
-  (`admin-content.ts` con `ContentKind`/`CONTENT_KINDS`, para no romper el
-  límite `ui → infrastructure`).
+  `property-search-query-schema.ts`, `site-content.ts` con el documento
+  completo del sitio) y tipados del panel (`admin-content.ts` con
+  `ContentKind`/`CONTENT_KINDS`, para no romper el límite
+  `ui → infrastructure`).
 
 ### `adapters/`
 
@@ -109,9 +110,9 @@ Cero imports externos.
   `findBySlug` público oculta borradores igual que Postgres, y `update`
   mantiene sincronizados `byId` y `bySlug`).
 - `storage/` — `local-image-storage.ts` (único backend de imágenes: escribe en
-  `.uploads` fuera de `public` —`next start` no sirve archivos agregados a
-  `public` en runtime— y la URL `/uploads/...` la sirve una route handler + ruta
-  de middleware público; con directorio inyectable para tests).
+  `.uploads` o `UPLOADS_DIR` fuera de `public` —`next start` no sirve archivos
+  agregados a `public` en runtime— y la URL `/uploads/...` la sirve una route
+  handler pública; con directorio inyectable para tests).
 - `contact/`, `map/` — `WhatsappContactChannel` (puerto `ContactChannel`),
   `NoopMapProvider`.
 
@@ -119,16 +120,18 @@ Cero imports externos.
 
 `container.ts` (composición: use cases, adaptadores y limpiador),
 `admin-actions.ts` (server actions del panel: `createContent`, `changeStatus`,
-`deleteContent`). Las acciones viven acá —y no en `app/`— porque `ui/` puede
-importar `platform` pero no `app` (regla de boundaries), y así los formularios
-del panel invocan las mutaciones directamente. Se usan **server actions** y no
-route handlers porque comparten bundle con las páginas `/admin`.
+`deleteContent`, `saveSiteContent`, subida/adjuntado de fotos y consultas).
+Las acciones viven acá —y no en `app/`— porque `ui/` puede importar `platform`
+pero no `app` (regla de boundaries), y así los formularios del panel invocan
+las mutaciones directamente. Se usan **server actions** y no route handlers
+porque comparten bundle con las páginas `/admin`.
 
 ### Modos de persistencia (prioridad en `container.ts`)
 
 1. **Postgres real** cuando `DATABASE_URL` está configurada (protocolo
-   `postgres:`/`postgresql:`): adaptadores `Postgres*Repository` + storage
-   local de imágenes (`.uploads`). Es el modo de producción.
+   `postgres:`/`postgresql:`): adaptadores `Postgres*Repository` +
+   `PostgresSiteContentRepository` + storage local de imágenes (`.uploads` o
+   `UPLOADS_DIR`). Es el modo de producción.
 2. **Memoria** (demo) si no hay `DATABASE_URL`: repos in-memory; los datos viven
    en el proceso y se reinician al reiniciar. En build de producción la
    consistencia del bundle queda garantizada entre lo que escribe el panel y lo
@@ -140,7 +143,8 @@ imágenes y lotes con `delete + insert` transaccional).
 ### `infrastructure/`
 
 `config/env.ts` (Zod sobre `process.env`, strings vacíos → ausentes; incluye
-`ADMIN_PASSWORD` solo-servidor y `DATABASE_URL`/`isPostgresConfigured()`),
+`ADMIN_PASSWORD` solo-servidor, `DATABASE_URL`/`isPostgresConfigured()` y
+`UPLOADS_DIR`), `config/uploads.ts` (raíz de imágenes con default `.uploads`),
 `postgres/client.ts` (pool `pg` perezoso, compartido por los adaptadores
 Postgres; no abre conexión al importar, ver `scripts/db.mjs` para migraciones),
 `rate-limit.ts` (ventana deslizante en memoria, `now` inyectable), `admin/`
@@ -152,32 +156,35 @@ Postgres; no abre conexión al importar, ver `scripts/db.mjs` para migraciones),
 - `src/ui/` — componentes presentacionales y features:
   `property/detail-view`, `auction/…`, `machinery/…`, `catalog-controls`,
   `property-card`; admin: `login-form`, `create-content-form`,
-  `content-actions`, `content-list` (estos tres invocan
-  `@/platform/admin-actions`). Primitivos en `components/`.
+  `content-actions`, `content-list`, `site-editor` / `site-editor-fields`
+  (estos invocan `@/platform/admin-actions`). Primitivos en `components/`.
 - `src/app/` — rutas App Router: catálogo (`/campos`, `/campos/[depto]/[slug]`),
   remates (`/remates`, `/remates/[slug]`), maquinaria
   (`/maquinaria`, `/maquinaria/[slug]`), admin (`/admin`, `/admin/login`,
-  `/admin/{campos,remates,maquinaria}`), apis (`/api/inquiries`,
-  `/api/admin/login`, `/api/admin/logout`), `robots.ts` / `sitemap.ts`,
-  `middleware.ts` (protege `/admin/*` y `/api/admin/*`), layouts con metadata.
+  `/admin/diseno`, `/admin/{campos,remates,maquinaria}`), apis
+  (`/api/inquiries`, `/api/admin/login`, `/api/admin/logout`,
+  `/api/admin/images/upload`, `/api/health`), `robots.ts` / `sitemap.ts`,
+  `proxy.ts` (ex `middleware.ts` en Next 16; protege `/admin/*` y
+  `/api/admin/*`), layouts con metadata.
 
 ## Panel de administración (Sprint 10)
 
 - Acceso: `POST /api/admin/login` valida `ADMIN_PASSWORD` (con rate limiting
   por IP y check de `Origin`) y emite `admin_session` (HMAC WebCrypto, 12 h).
-  `middleware.ts` redirige a `/admin/login` si falta sesión y falla-cerrado si
-  no hay contraseña configurada. Las páginas y APIs del panel responden con
-  `Cache-Control: no-store` (`infrastructure/admin/request-guard.ts`).
-  Auditoría de seguridad: `docs/SEGURIDAD.md`.
+  `proxy.ts` (ex `middleware.ts`) redirige a `/admin/login` si falta sesión y
+  falla-cerrado si no hay contraseña configurada. Las páginas y APIs del panel
+  responden con `Cache-Control: no-store`
+  (`infrastructure/admin/request-guard.ts`). Auditoría de seguridad:
+  `docs/SEGURIDAD.md`.
 - Contenido: server actions en `platform/admin-actions.ts` (crear, publicar/
-  despublicar, eliminar) que revalidan la sesión y las reglas de dominio
-  (`cannot_publish` si faltan requisitos, p. ej. precio/foto en campos y
-  maquinaria). El detalle público oculta todo lo que no esté `publicado`
-  (consistente entre repos Postgres e in-memory).
+  despublicar, eliminar y `saveSiteContent`) que revalidan la sesión y las
+  reglas de dominio (`cannot_publish` si faltan requisitos, p. ej. precio/foto
+  en campos y maquinaria). El detalle público oculta todo lo que no esté
+  `publicado` (consistente entre repos Postgres e in-memory).
 - **Fotos en dos pasos** (`ui/features/admin/image-upload.tsx`):
   1. `POST /api/admin/images/upload` (route handler) valida el archivo
      (tamaño ≤ 8 MB, tipo, magia de bytes), lo sube al storage local
-     (`.uploads`) y devuelve `{storagePath, url}`.
+     (`.uploads` o `UPLOADS_DIR`) y devuelve `{storagePath, url}`.
      Es route handler a propósito: las imágenes superan el límite de cuerpo
      de las server actions, y la subida es IO sin estado en memoria (no
      rompe la consistencia del bundle).
@@ -221,6 +228,8 @@ Postgres; no abre conexión al importar, ver `scripts/db.mjs` para migraciones),
   `setupFiles` cargan `.env` si existe (`tests/setup-env.mts`).
 - Ubicación espejo: `tests/domain`, `tests/application`, `tests/adapters`,
   `tests/infrastructure`, `tests/ui` (React Testing Library).
-- `tests/adapters/postgres-repositories.test.ts` corre contra la BD real y se
-  salta (skip) si no hay `DATABASE_URL` o el contenedor no está arriba.
-- Correr: `npm test` (CI: `npm run lint && typecheck && test && format:check && build`).
+- `tests/adapters/postgres-repositories.test.ts` corre contra la BD real solo
+  si se habilita con `npm run test:db` (`RUN_POSTGRES_TESTS=1`); si no, se
+  salta. `npm test`/`npm run verify` no tocan la base aunque haya `.env`.
+- Correr: `npm run verify` (lint + typecheck + test + format:check + build).
+  La suite Postgres local: `npm run test:db` (usa `DATABASE_URL` de `.env`).

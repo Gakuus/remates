@@ -59,7 +59,13 @@ export async function POST(request: NextRequest) {
   const kind = form.get("kind");
   const id = form.get("id");
   const file = form.get("image");
-  if (!isContentKind(kind) || typeof id !== "string" || id.length === 0) {
+  const isSiteAsset = kind === "site" && id === "site";
+  if (
+    typeof kind !== "string" ||
+    typeof id !== "string" ||
+    id.length === 0 ||
+    (!isContentKind(kind) && !isSiteAsset)
+  ) {
     return bad("Parámetros inválidos.", 400);
   }
   if (!(file instanceof File) || file.size <= 0) {

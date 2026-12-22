@@ -8,19 +8,31 @@
 #   ./levantar.sh --dev      # modo desarrollo (recarga automática de código)
 #   ./levantar.sh --no-build # usa el build existente (más rápido)
 #
-# Datos: si `.env` define DATABASE_URL, levanta el contenedor Postgres y
-# aplica migraciones (persistente). Sin DATABASE_URL, todo vive en memoria
-# del proceso y se reinicia cuando lo apagás. La contraseña del panel está
-# en `.env` (variable ADMIN_PASSWORD).
+# Datos: si hay DATABASE_URL (en `.env` o en el entorno) aplica migraciones y
+# levanta el contenedor Postgres local solo si la base no responde todavía.
+# Si la base ya está corriendo (Docker, Postgres embebido o gestionado), la usa
+# directamente. Sin DATABASE_URL, todo vive en memoria del proceso y se
+# reinicia cuando lo apagás. La contraseña del panel está en `.env` (variable
+# ADMIN_PASSWORD).
 
 set -euo pipefail
 
 PORT="${PORT:-3100}"
 LOG="${TMPDIR:-/tmp}/campos-server.log"
+MIGRATE_LOG="${TMPDIR:-/tmp}/remates-db-migrate.log"
+ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
-cd "$(dirname "$0")"
+cd "$ROOT_DIR"
 
-active_pid="$(ss -ltnp 2>/dev/null | awk -v p=":$PORT" '$4 ~ p {match($0, /pid=([0-9]+)/, m); print m[1]}' | head -1)"
+port_pid() {
+  ss -ltnp 2>/dev/null \
+    | grep -E "[:.]$PORT[[:space:]]" \
+    | grep -o 'pid=[0-9]*' \
+    | head -1 \
+    | cut -d= -f2 || true
+}
+
+active_pid="$(port_pid)"
 
 stop_existing() {
   if [ -n "$active_pid" ]; then
@@ -33,6 +45,48 @@ stop_existing() {
       printf 'El puerto %s está ocupado por un proceso ajeno (PID %s). Usá PORT=3101 ./levantar.sh.\n' "$PORT" "$active_pid" >&2
       exit 1
     fi
+  fi
+}
+
+has_database() {
+  if [ -n "${DATABASE_URL:-}" ]; then return 0; fi
+  grep -qE '^[[:space:]]*DATABASE_URL=.+' .env 2>/dev/null
+}
+
+database_url_value() {
+  if [ -n "${DATABASE_URL:-}" ]; then
+    printf '%s' "$DATABASE_URL"
+  else
+    grep -E '^[[:space:]]*DATABASE_URL=' .env 2>/dev/null | head -1 | cut -d= -f2-
+  fi
+}
+
+database_is_local() {
+  database_url_value | grep -qE '@(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?/'
+}
+
+start_docker_db() {
+  local compose_cmd=""
+  if command -v docker-compose >/dev/null 2>&1; then
+    compose_cmd="docker-compose"
+  elif command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+    compose_cmd="docker compose"
+  else
+    return 1
+  fi
+
+  printf 'Levantando la base Postgres (%s)...\n' "$compose_cmd"
+  $compose_cmd up -d >/dev/null 2>&1 || return 1
+
+  local health="starting"
+  for _ in $(seq 1 30); do
+    health="$(docker inspect -f '{{.State.Health.Status}}' remates-postgres 2>/dev/null || echo starting)"
+    if [ "$health" = "healthy" ]; then break; fi
+    sleep 1
+  done
+  if [ "$health" != "healthy" ]; then
+    printf '  La base no quedó sana (estado: %s). Revisá "docker logs remates-postgres"\n' "$health" >&2
+    return 1
   fi
 }
 
@@ -57,21 +111,27 @@ if [ -n "${1:-}" ] && [ "$1" != "--no-build" ] && [ "$1" != "--dev" ]; then
   exit 1
 fi
 
-# Base de datos local: arranca el contenedor Postgres y aplica migraciones.
-if grep -qE '^DATABASE_URL=' .env 2>/dev/null; then
-  printf 'Levantando la base Postgres (docker-compose)...\n'
-  docker-compose up -d >/dev/null 2>&1 || { printf '  No se pudo levantar Postgres. Revisá docker-compose.yml\n' >&2; exit 1; }
-  for _ in $(seq 1 30); do
-    health="$(docker inspect -f '{{.State.Health.Status}}' remates-postgres 2>/dev/null || echo starting)"
-    if [ "$health" = "healthy" ]; then break; fi
-    sleep 1
-  done
-  if [ "$health" != "healthy" ]; then
-    printf '  La base no quedó sana (estado: %s). Revisá "docker logs remates-postgres"\n' "$health" >&2
-    exit 1
+# Base de datos: aplica migraciones; si es local y no responde, intenta Docker.
+if has_database; then
+  printf 'Aplicando migraciones...\n'
+  if ! npm run db:migrate >"$MIGRATE_LOG" 2>&1; then
+    if database_is_local && start_docker_db; then
+      if ! npm run db:migrate >"$MIGRATE_LOG" 2>&1; then
+        cat "$MIGRATE_LOG" >&2
+        printf '  No se pudieron aplicar las migraciones. Revisá el log de arriba.\n' >&2
+        exit 1
+      fi
+    else
+      cat "$MIGRATE_LOG" >&2
+      if database_is_local; then
+        printf '  La base local no responde y no se pudo levantar con Docker.\n' >&2
+      else
+        printf '  No se pudo conectar a la base configurada en DATABASE_URL.\n' >&2
+      fi
+      exit 1
+    fi
   fi
-  printf '  Base lista. Aplicando migraciones...\n'
-  npm run db:migrate
+  printf '  Base lista.\n'
 fi
 
 printf 'Arrancando servidor en http://localhost:%s (log: %s)\n' "$PORT" "$LOG"
@@ -99,12 +159,12 @@ if [ -n "$admin_password" ]; then
 else
   printf '  Contraseña:    (definila como ADMIN_PASSWORD en tu archivo .env)\n'
 fi
-if grep -qE '^DATABASE_URL=' .env 2>/dev/null; then
-  printf '  Datos:         Postgres local (npm run db:status)\n'
+if has_database; then
+  printf '  Datos:         Postgres (npm run db:status)\n'
 else
   printf '  Datos:         memoria del proceso (no persisten)\n'
 fi
-printf '  Apagar:        kill %s\n' "$(ss -ltnp 2>/dev/null | awk -v p=":$PORT" '$4 ~ p {match($0, /pid=([0-9]+)/, m); print m[1]}' | head -1)"
+printf '  Apagar:        kill %s\n' "$(port_pid)"
 printf '==============================================================\n'
 printf '\nPublicaste algo desde el panel? Se crea como borrador; desde la\n'
 printf 'lista tocá "Publicar" para que aparezca en el sitio.\n'

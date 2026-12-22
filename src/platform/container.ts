@@ -19,6 +19,10 @@ import {
 } from "@/application/use-cases/property-lifecycle";
 import { createCreateProperty } from "@/application/use-cases/create-property";
 import { createSubmitInquiry } from "@/application/use-cases/submit-inquiry";
+import {
+  createGetSiteContent,
+  createUpdateSiteContent,
+} from "@/application/use-cases/site-content";
 import { createListInquiries } from "@/application/use-cases/list-inquiries";
 import { createUpdateInquiryStatus } from "@/application/use-cases/update-inquiry-status";
 import { createGetCatalogSummary } from "@/application/use-cases/get-catalog-summary";
@@ -50,12 +54,14 @@ import { PostgresAuctionRepository } from "@/adapters/persistence/postgres-aucti
 import { PostgresMachineryRepository } from "@/adapters/persistence/postgres-machinery-repository";
 import { PostgresCatalogRepository } from "@/adapters/persistence/postgres-catalog-repository";
 import { PostgresInquiryRepository } from "@/adapters/persistence/postgres-inquiry-repository";
+import { PostgresSiteContentRepository } from "@/adapters/persistence/postgres-site-content-repository";
 import {
   InMemoryPropertyRepository,
   InMemoryAuctionRepository,
   InMemoryMachineryRepository,
   InMemoryCatalogRepository,
   InMemoryInquiryRepository,
+  InMemorySiteContentRepository,
 } from "@/adapters/persistence/in-memory-repositories";
 import { LocalImageStorage } from "@/adapters/storage/local-image-storage";
 import type { ImageStorage } from "@/application/ports/image-storage";
@@ -63,6 +69,7 @@ import { NoopMapProvider } from "@/adapters/map/noop-map-provider";
 import { WhatsAppContactChannel } from "@/adapters/contact/whatsapp-contact-channel";
 import { systemClock, cryptoIdGenerator } from "@/infrastructure/system";
 import { envPublic, isPostgresConfigured } from "@/infrastructure/config/env";
+import { uploadsDirectory } from "@/infrastructure/config/uploads";
 
 const usePostgres = isPostgresConfigured();
 
@@ -81,7 +88,10 @@ const catalogRepository = usePostgres
 const inquiryRepository = usePostgres
   ? new PostgresInquiryRepository()
   : new InMemoryInquiryRepository();
-const imageStorage: ImageStorage = new LocalImageStorage();
+const siteContentRepository = usePostgres
+  ? new PostgresSiteContentRepository()
+  : new InMemorySiteContentRepository();
+const imageStorage: ImageStorage = new LocalImageStorage(uploadsDirectory());
 const mapProvider = new NoopMapProvider();
 const whatsappChannel = new WhatsAppContactChannel(envPublic.NEXT_PUBLIC_WHATSAPP_NUMBER);
 
@@ -93,6 +103,7 @@ export const container = {
     machinery: machineryRepository,
     catalog: catalogRepository,
     inquiry: inquiryRepository,
+    siteContent: siteContentRepository,
   },
   storage: {
     images: imageStorage,
@@ -120,6 +131,8 @@ export const container = {
     listInquiries: createListInquiries(inquiryRepository),
     updateInquiryStatus: createUpdateInquiryStatus(inquiryRepository),
     getCatalogSummary: createGetCatalogSummary(propertyRepository),
+    getSiteContent: createGetSiteContent(siteContentRepository),
+    updateSiteContent: createUpdateSiteContent(siteContentRepository),
     searchAuctions: createSearchAuctions(auctionRepository),
     getUpcomingAuctions: createGetUpcomingAuctions(auctionRepository),
     getFeaturedAuctions: createGetFeaturedAuctions(auctionRepository),

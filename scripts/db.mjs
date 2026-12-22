@@ -6,7 +6,8 @@
  *   node scripts/db.mjs status    — muestra cuántas filas hay por tabla
  *   node scripts/db.mjs reset     — vacía todas las tablas de contenido
  *
- * Requiere DATABASE_URL (se carga con `node --env-file=.env`, ver npm scripts).
+ * Requiere DATABASE_URL (se carga con `node --env-file-if-exists=.env` en los
+ * scripts npm, o desde el entorno del servidor).
  */
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
@@ -64,8 +65,15 @@ async function runMigrate() {
         continue;
       }
       const sql = await readFile(path.join(migrationsDir, file), "utf8");
-      await client.query(sql);
-      await client.query(`insert into schema_migrations (name) values ($1)`, [file]);
+      await client.query("begin");
+      try {
+        await client.query(sql);
+        await client.query(`insert into schema_migrations (name) values ($1)`, [file]);
+        await client.query("commit");
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      }
       console.log(`migración aplicada: ${file}`);
       changed++;
     }
@@ -74,8 +82,15 @@ async function runMigrate() {
     );
     if (seedRows.length === 0) {
       const seed = await readFile(seedFile, "utf8");
-      await client.query(seed);
-      await client.query(`insert into schema_migrations (name) values ('seed.sql')`);
+      await client.query("begin");
+      try {
+        await client.query(seed);
+        await client.query(`insert into schema_migrations (name) values ('seed.sql')`);
+        await client.query("commit");
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      }
       console.log("seed aplicado");
       changed++;
     } else {
@@ -98,6 +113,7 @@ async function runStatus() {
     "auction_images",
     "machinery_images",
     "inquiries",
+    "site_content",
   ];
   const client = await connect();
   try {

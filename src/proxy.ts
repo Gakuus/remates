@@ -1,8 +1,8 @@
 /**
- * Middleware de administración (PLAN §11, §15).
+ * Proxy de administración (PLAN §11, §15; Next 16: ex middleware).
  *
  * Protege `/admin/*` (páginas) y `/api/admin/*` (rutas de contenido).
- * Se valida la cookie de sesión firmada con WebCrypto (edge-safe).
+ * Se valida la cookie de sesión firmada con WebCrypto.
  *
  * - `/admin/login` y `/api/admin/login|logout` siempre accesibles.
  * - Sin sesión → las páginas redirigen a `/admin/login`, las APIs devuelven 401.
@@ -32,7 +32,7 @@ export const config = {
   matcher: ["/admin/:path*", "/api/admin/:path*"],
 };
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isApi = pathname.startsWith("/api/");
   const publicPath = isApi ? PUBLIC_API.has(pathname) : PUBLIC_PAGES.has(pathname);

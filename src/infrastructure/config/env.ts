@@ -23,6 +23,8 @@ const publicEnvSchema = z.object({
 const serverEnvSchema = z.object({
   ADMIN_PASSWORD: optionalString,
   DATABASE_URL: optionalString,
+  /** Directorio persistente para las imágenes subidas (vacío = .uploads). */
+  UPLOADS_DIR: optionalString,
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
 import { Button } from "@/ui/components/button";
+import { SiteLink } from "@/ui/features/layout/site-link";
 import { IconX } from "@/ui/icons";
 
 export interface MobileMenuLink {
@@ -13,6 +13,8 @@ export interface MobileMenuLink {
 interface MobileMenuProps {
   nav: MobileMenuLink[];
   tone: "cream" | "monte";
+  ctaLabel?: string;
+  ctaHref?: string;
 }
 
 /**
@@ -20,7 +22,7 @@ interface MobileMenuProps {
  * Escape/clic afuera, foco gestionado y bloqueo del scroll mientras está abierto.
  * Solo se ve bajo `md`; en escritorio el header usa el nav inline.
  */
-export function MobileMenu({ nav, tone }: MobileMenuProps) {
+export function MobileMenu({ nav, tone, ctaLabel, ctaHref }: MobileMenuProps) {
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const firstLinkRef = useRef<HTMLAnchorElement>(null);
@@ -74,21 +76,23 @@ export function MobileMenu({ nav, tone }: MobileMenuProps) {
           <div id={panelId} className="bg-crema-50 fixed inset-x-0 top-16 z-50 shadow-2xl">
             <nav aria-label="Menú móvil" className="contenedor flex flex-col gap-1 py-6">
               {nav.map((item, index) => (
-                <Link
-                  key={item.href}
+                <SiteLink
+                  key={`${item.href}-${item.label}`}
                   ref={index === 0 ? firstLinkRef : undefined}
                   href={item.href}
                   onClick={() => setOpen(false)}
                   className="rounded-suave text-monte hover:bg-salvia-100 px-3 py-3 text-lg font-medium transition-colors"
                 >
                   {item.label}
-                </Link>
+                </SiteLink>
               ))}
-              <Link href="/publicar" onClick={() => setOpen(false)} className="mt-4 block">
-                <Button variant="primary" size="md" className="w-full">
-                  Publicá tu campo
-                </Button>
-              </Link>
+              {ctaLabel && ctaHref ? (
+                <SiteLink href={ctaHref} onClick={() => setOpen(false)} className="mt-4 block">
+                  <Button variant="primary" size="md" className="w-full">
+                    {ctaLabel}
+                  </Button>
+                </SiteLink>
+              ) : null}
             </nav>
           </div>
         </>

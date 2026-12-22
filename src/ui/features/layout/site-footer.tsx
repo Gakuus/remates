@@ -1,120 +1,81 @@
 import Link from "next/link";
 
-const departamentos = [
-  "Artigas",
-  "Canelones",
-  "Cerro Largo",
-  "Colonia",
-  "Durazno",
-  "Flores",
-  "Florida",
-  "Lavalleja",
-  "Maldonado",
-  "Montevideo",
-  "Paysandú",
-  "Río Negro",
-  "Rivera",
-  "Rocha",
-  "Salto",
-  "San José",
-  "Soriano",
-  "Tacuarembó",
-  "Treinta y Tres",
-];
+import { formatFooterLegal, type SiteContent } from "@/application/dtos/site-content";
+import { SiteLink } from "@/ui/features/layout/site-link";
 
-const columns = [
-  {
-    title: "Explorar",
-    links: [
-      { href: "/campos", label: "Todos los campos" },
-      { href: "/campos?tipo=agricola", label: "Campos agrícolas" },
-      { href: "/campos?tipo=ganadero", label: "Campos ganaderos" },
-      { href: "/campos?tipo=mixto", label: "Campos mixtos" },
-      { href: "/campos?ha_min=500", label: "Más de 500 ha" },
-    ],
-  },
-  {
-    title: "Empresa",
-    links: [
-      { href: "/nosotros", label: "Nosotros" },
-      { href: "/publicar", label: "Publicá tu campo" },
-      { href: "/contacto", label: "Contacto" },
-    ],
-  },
-  {
-    title: "Contacto",
-    links: [
-      { href: "mailto:hola@camposdeluruguay.uy", label: "hola@camposdeluruguay.uy" },
-      { href: "tel:+59829000000", label: "+598 2900 0000" },
-      { href: "/contacto", label: "Montevideo, Uruguay" },
-    ],
-  },
-];
+interface SiteFooterProps {
+  content: SiteContent;
+}
 
-export function SiteFooter() {
+export function SiteFooter({ content }: SiteFooterProps) {
+  const { settings, footer } = content;
+  const columns = footer.columns.filter((col) => col.links.length > 0 || col.title.trim());
+
   return (
     <footer className="bg-monte-950 text-salvia-300">
       <div className="contenedor py-16 md:py-20">
         <div className="grid gap-12 md:grid-cols-12">
           <div className="md:col-span-4">
-            <p className="font-display text-crema-50 text-xl font-semibold">Campos del Uruguay</p>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed">
-              Publicación y comercialización de campos y terrenos rurales en todo el territorio
-              uruguayo.
-            </p>
-          </div>
+            <p className="font-display text-crema-50 text-xl font-semibold">{settings.siteName}</p>
+            {footer.description ? (
+              <p className="mt-3 max-w-xs text-sm leading-relaxed">{footer.description}</p>
+            ) : null}
 
-          {columns.map((col) => (
-            <nav key={col.title} aria-label={col.title} className="md:col-span-2">
-              <h3 className="text-salvia mb-4 text-xs font-semibold tracking-widest uppercase">
-                {col.title}
-              </h3>
-              <ul className="space-y-2.5">
-                {col.links.map((link) => (
-                  <li key={link.href + link.label}>
-                    <Link
+            {footer.social.length > 0 ? (
+              <ul className="mt-6 flex flex-wrap gap-2">
+                {footer.social.map((link) => (
+                  <li key={`${link.href}-${link.label}`}>
+                    <SiteLink
                       href={link.href}
-                      className="hover:text-crema-50 text-sm transition-colors"
+                      className="border-crema-50/20 text-crema-50/90 hover:border-crema-50/60 hover:bg-crema-50/10 rounded-full border px-3 py-1.5 text-xs transition-colors"
                     >
                       {link.label}
-                    </Link>
+                    </SiteLink>
                   </li>
                 ))}
               </ul>
-            </nav>
-          ))}
+            ) : null}
+          </div>
 
-          <nav aria-label="Zonas" className="md:col-span-2">
-            <h3 className="text-salvia mb-4 text-xs font-semibold tracking-widest uppercase">
-              Zonas
-            </h3>
-            <ul className="space-y-2.5">
-              {departamentos.slice(0, 6).map((d) => (
-                <li key={d}>
-                  <Link
-                    href={`/departamentos/${d.toLowerCase().replace(/\s+/g, "-")}`}
-                    className="hover:text-crema-50 text-sm transition-colors"
-                  >
-                    {d}
-                  </Link>
-                </li>
+          {columns.length > 0 ? (
+            <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-8 lg:grid-cols-4">
+              {columns.map((col, index) => (
+                <nav key={`${col.title}-${index}`} aria-label={col.title}>
+                  <h3 className="text-salvia mb-4 text-xs font-semibold tracking-widest uppercase">
+                    {col.title}
+                  </h3>
+                  <ul className="space-y-2.5">
+                    {col.links.map((link) => (
+                      <li key={`${link.href}-${link.label}`}>
+                        <SiteLink
+                          href={link.href}
+                          className="hover:text-crema-50 text-sm transition-colors"
+                        >
+                          {link.label}
+                        </SiteLink>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
               ))}
-            </ul>
-          </nav>
+            </div>
+          ) : null}
         </div>
 
         <div className="border-crema-50/10 mt-14 flex flex-col gap-3 border-t pt-6 text-xs md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <p>© {new Date().getFullYear()} Campos del Uruguay. Todos los derechos reservados.</p>
-            <p>Valores expresados en dólares estadounidenses (USD).</p>
+            {footer.legal ? <p>{formatFooterLegal(footer.legal)}</p> : null}
+            {footer.note ? <p>{footer.note}</p> : null}
           </div>
-          <Link
-            href="/admin"
-            className="text-salvia-500 hover:text-salvia-300 transition-colors"
-            aria-label="Acceso reservado al equipo"
-          >
-            Administración
-          </Link>
+          {footer.showAdminLink ? (
+            <Link
+              href="/admin"
+              className="text-salvia/70 hover:text-salvia-300 transition-colors"
+              aria-label="Acceso reservado al equipo"
+            >
+              Administración
+            </Link>
+          ) : null}
         </div>
       </div>
     </footer>

@@ -2,7 +2,14 @@ import Link from "next/link";
 
 import { container } from "@/platform/container";
 import { Badge } from "@/ui/components/badge";
-import { IconChevronRight, IconGavel, IconHouse, IconMail, IconWrench } from "@/ui/icons";
+import {
+  IconChevronRight,
+  IconGavel,
+  IconHouse,
+  IconMail,
+  IconSliders,
+  IconWrench,
+} from "@/ui/icons";
 
 interface SectionCount {
   total: number;
@@ -101,6 +108,28 @@ export default async function AdminDashboardPage() {
           Estado del catálogo publicado en el sitio, según lo que ve el visitante.
         </p>
       </div>
+
+      <Link
+        href="/admin/diseno"
+        className="rounded-mas border-oliva/40 bg-salvia-100 hover:border-oliva group flex flex-col gap-4 border p-5 transition-colors sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="flex items-start gap-4">
+          <div className="rounded-suave bg-monte text-crema-50 p-2.5">
+            <IconSliders size={22} aria-hidden="true" />
+          </div>
+          <div>
+            <h2 className="font-display text-monte-950 text-xl">Personalizar sitio</h2>
+            <p className="text-tinta-suave mt-1 text-sm">
+              Editá textos, fotos, secciones de la portada, cabecera, pie, páginas y la paleta de
+              colores sin tocar código.
+            </p>
+          </div>
+        </div>
+        <p className="text-oliva-700 group-hover:text-monte inline-flex shrink-0 items-center gap-1 text-sm font-medium">
+          Abrir editor
+          <IconChevronRight size={14} aria-hidden="true" />
+        </p>
+      </Link>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {SECTIONS.map(({ key, title, description, icon: Icon, href }) => {

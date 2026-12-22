@@ -9,6 +9,8 @@ export interface SectionHeadingProps {
   action?: ReactNode;
   /** Tono: fondos oscuros usan texto claro. */
   tone?: "dark" | "light";
+  /** Alineación del bloque completo. */
+  align?: "left" | "center";
   className?: string;
 }
 
@@ -19,16 +21,22 @@ export function SectionHeading({
   description,
   action,
   tone = "light",
+  align = "left",
   className = "",
 }: SectionHeadingProps) {
   const titleTone = tone === "dark" ? "text-crema-50" : "text-monte-950";
   const descTone = tone === "dark" ? "text-salvia-300" : "text-gris-calido-600";
+  const centered = align === "center";
 
   return (
     <div
-      className={`mb-8 flex flex-col gap-4 md:mb-12 md:flex-row md:items-end md:justify-between ${className}`}
+      className={`mb-8 flex flex-col gap-4 ${
+        centered
+          ? "items-center text-center"
+          : "md:mb-12 md:flex-row md:items-end md:justify-between"
+      } ${className}`}
     >
-      <div className="max-w-2xl">
+      <div className={`max-w-2xl ${centered ? "mx-auto" : ""}`}>
         {eyebrow ? (
           <p className={`etiqueta mb-3 ${tone === "dark" ? "text-salvia" : ""}`}>{eyebrow}</p>
         ) : null}
@@ -37,7 +45,7 @@ export function SectionHeading({
           <p className={`mt-3 text-base leading-relaxed ${descTone}`}>{description}</p>
         ) : null}
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? <div className={centered ? "" : "shrink-0"}>{action}</div> : null}
     </div>
   );
 }

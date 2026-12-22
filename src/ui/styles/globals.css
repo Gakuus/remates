@@ -77,6 +77,117 @@
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
+   PALETAS EDITABLES DESDE EL PANEL (/admin/diseno → Ajustes)
+   Se aplican con data-palette en <html>; sobrescriben los tokens de color.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[data-palette="tierra"] {
+  --color-monte-950: #2a1f18;
+  --color-monte-900: #3a2b20;
+  --color-monte: #6b4a34;
+  --color-monte-600: #7d5a41;
+  --color-monte-400: #a58b74;
+  --color-oliva: #8a6f45;
+  --color-oliva-600: #745b38;
+  --color-oliva-300: #b7a283;
+  --color-salvia: #c2ad94;
+  --color-salvia-300: #d3c1ab;
+  --color-salvia-100: #ece3d6;
+}
+
+[data-palette="oliva"] {
+  --color-monte-950: #1e2a18;
+  --color-monte-900: #2a3822;
+  --color-monte: #4d6136;
+  --color-monte-600: #5d7442;
+  --color-monte-400: #84986b;
+  --color-oliva: #8a7d3f;
+  --color-oliva-600: #736834;
+  --color-oliva-300: #b0a678;
+  --color-salvia: #b1b88c;
+  --color-salvia-300: #c3c9a4;
+  --color-salvia-100: #e3e7d2;
+}
+
+[data-palette="pizarra"] {
+  --color-monte-950: #16212b;
+  --color-monte-900: #1e2d3a;
+  --color-monte: #2f4a5e;
+  --color-monte-600: #3c5c74;
+  --color-monte-400: #6f8ea4;
+  --color-oliva: #5b7b8c;
+  --color-oliva-600: #4a6878;
+  --color-oliva-300: #8ca7b5;
+  --color-salvia: #9db4c0;
+  --color-salvia-300: #b5c8d2;
+  --color-salvia-100: #dce6eb;
+}
+
+[data-palette="bordo"] {
+  --color-monte-950: #2a171b;
+  --color-monte-900: #3a2026;
+  --color-monte: #6b2f3a;
+  --color-monte-600: #7f3b47;
+  --color-monte-400: #a76e78;
+  --color-oliva: #8a5a4a;
+  --color-oliva-600: #74483b;
+  --color-oliva-300: #b18b7e;
+  --color-salvia: #c4a3a0;
+  --color-salvia-300: #d3b9b6;
+  --color-salvia-100: #eadcda;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   TIPOGRAFÍAS, ESCALAS Y RADIOS EDITABLES
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[data-font-pair="clasica"] {
+  --font-display: var(--font-playfair), "Playfair Display", "Iowan Old Style", Georgia, serif;
+  --font-sans:
+    var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+[data-font-pair="moderna"] {
+  --font-display: var(--font-space-grotesk), "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+[data-font-pair="tecnica"] {
+  --font-display: var(--font-space-grotesk), "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+[data-heading-scale="compacta"] {
+  --text-display: clamp(2.25rem, 1.5rem + 3.2vw, 4rem);
+  --text-titulo: clamp(1.65rem, 1.25rem + 1.5vw, 2.4rem);
+}
+
+[data-heading-scale="grande"] {
+  --text-display: clamp(2.9rem, 1.7rem + 5.3vw, 6rem);
+  --text-titulo: clamp(2.1rem, 1.45rem + 2.6vw, 3.6rem);
+}
+
+html[data-body-scale="compacto"] {
+  font-size: 93.75%;
+}
+
+html[data-body-scale="grande"] {
+  font-size: 109.375%;
+}
+
+[data-radius="recta"] {
+  --radius-suave: 0.125rem;
+  --radius-mas: 0.25rem;
+}
+
+[data-radius="redondeada"] {
+  --radius-suave: 1rem;
+  --radius-mas: 1.5rem;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
    BASE
    ══════════════════════════════════════════════════════════════════════════ */
 

@@ -15,6 +15,8 @@ import type {
 } from "@/application/ports/machinery-repository";
 import type { PropertyCatalogRepository } from "@/application/ports/property-catalog-repository";
 import type { InquiryRepository } from "@/application/ports/inquiry-repository";
+import type { SiteContentRepository } from "@/application/ports/site-content-repository";
+import type { SiteContent } from "@/application/dtos/site-content";
 import type { Property } from "@/domain/entities/property";
 import type { Auction } from "@/domain/entities/auction";
 import type { MachineryItem } from "@/domain/entities/machinery-item";
@@ -380,5 +382,17 @@ export class InMemoryInquiryRepository implements InquiryRepository {
 
   list(): readonly InquiryProps[] {
     return this.saved;
+  }
+}
+
+export class InMemorySiteContentRepository implements SiteContentRepository {
+  private content: SiteContent | null = null;
+
+  async get(): Promise<SiteContent | null> {
+    return this.content;
+  }
+
+  async save(content: SiteContent): Promise<void> {
+    this.content = content;
   }
 }

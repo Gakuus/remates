@@ -27,11 +27,12 @@ function contentSecurityPolicy(): string {
     "font-src 'self' data:",
     `connect-src ${connect}`,
     "media-src 'self'",
+    "frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    "frame-ancestors 'self'",
   ];
   if (!isDev) directives.push("upgrade-insecure-requests");
   return directives.join("; ");
@@ -40,7 +41,7 @@ function contentSecurityPolicy(): string {
 const securityHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy() },
   { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
   { key: "X-DNS-Prefetch-Control", value: "on" },

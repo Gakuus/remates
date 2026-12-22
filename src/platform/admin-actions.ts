@@ -348,3 +348,23 @@ export async function deleteContentImage(
   revalidatePath(`/${kind}`);
   return { ok: true, message: "Foto eliminada." };
 }
+
+/**
+ * Guarda el contenido editable del sitio (portada, cabecera, pie, páginas,
+ * ajustes y tema). Recibe el documento completo del editor, lo valida con
+ * Zod en el caso de uso y revalida todo el árbol público.
+ */
+export async function saveSiteContent(input: unknown): Promise<AdminActionState> {
+  if (!(await requireAuth())) return { ok: false, error: "No autorizado." };
+
+  try {
+    const result = await container.useCases.updateSiteContent(input);
+    if (!result.ok) return { ok: false, error: result.error };
+
+    revalidatePath("/", "layout");
+    return { ok: true, message: "Cambios publicados en el sitio." };
+  } catch (error) {
+    console.error("[admin] no se pudo guardar el contenido del sitio", error);
+    return { ok: false, error: "No se pudo guardar. Revisá la conexión con la base de datos." };
+  }
+}
